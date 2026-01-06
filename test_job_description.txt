@@ -1,0 +1,29 @@
+Senior Python Developer
+
+We are looking for an experienced Python developer to join our growing team. The ideal candidate will have strong skills in backend development, API design, and cloud technologies.
+
+Requirements:
+- 3+ years of Python development experience
+- Experience with Django or Flask frameworks
+- Knowledge of REST API development
+- Database experience (PostgreSQL, MongoDB)
+- Cloud platforms (AWS, Azure, or GCP)
+- Version control with Git
+- Experience with Docker and containerization
+- Agile development methodology
+- Bachelor's degree in Computer Science or related field
+
+Nice to have:
+- React or frontend development experience
+- DevOps and CI/CD experience
+- Machine learning or data science background
+- Leadership or mentoring experience
+
+Responsibilities:
+- Design and develop scalable web applications
+- Build and maintain REST APIs
+- Collaborate with frontend developers
+- Write clean, maintainable code
+- Participate in code reviews
+- Deploy applications to cloud platforms
+- Mentor junior developers

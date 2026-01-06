@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Resume Score Analyzer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 30px;
+            margin: 20px auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .upload-form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #495057;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #dee2e6;
+            border-radius: 5px;
+            background: white;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .results {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .score-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .score-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #28a745;
+        }
+
+        .skills-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .skill-tag {
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 14px;
+        }
+
+        .matched {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .missing {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .suggestions {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Smart Resume Score Analyzer</h1>
+            <p>Upload your resume and a job description to get a detailed match analysis using NLP.</p>
+        </header>
+
+        <div class="upload-form">
+            <div class="form-group">
+                <label for="resume">Resume (PDF or DOCX):</label>
+                <input type="file" id="resume" accept=".pdf,.docx,.txt" required>
+            </div>
+
+            <div class="form-group">
+                <label for="job_description">Job Description (PDF or DOCX):</label>
+                <input type="file" id="job_description" accept=".pdf,.docx,.txt" required>
+            </div>
+
+            <button type="button" class="analyze-btn" onclick="analyzeResume()">Analyze Resume</button>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Analyzing your resume...</p>
+        </div>
+
+        <div id="results" class="results">
+            <div class="score-card">
+                <h3>Overall Match Score</h3>
+                <div class="score-value" id="overall-score">0%</div>
+            </div>
+
+            <div class="score-card">
+                <h3>Matched Skills</h3>
+                <div id="matched-skills" class="skills-list"></div>
+            </div>
+
+            <div class="score-card">
+                <h3>Missing Skills</h3>
+                <div id="missing-skills" class="skills-list"></div>
+            </div>
+
+            <div class="score-card">
+                <h3>Resume Improvement Suggestions</h3>
+                <div id="suggestions" class="suggestions"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <script>
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // Simple text extraction from files (basic implementation)
+        function readFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsText(file);
+            });
+        }
+
+        // Extract text from PDF using PDF.js
+        async function extractTextFromPDF(file) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+
+                let fullText = '';
+
+                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    fullText += pageText + '\n';
+                }
+
+                if (fullText.trim().length === 0) {
+                    throw new Error('No readable text found in PDF. The PDF might be image-based (scanned) or corrupted.');
+                }
+
+                return fullText;
+            } catch (error) {
+                console.error('PDF parsing error:', error);
+                throw new Error('Unable to extract text from PDF. Please ensure it\'s not a scanned/image PDF or try converting to plain text format.');
+            }
+        }
+
+        // Extract text from DOCX (basic implementation)
+        function extractTextFromDOCX(file) {
+            return readFile(file);
+        }
+
+        // Simple text cleaning
+        function cleanText(text) {
+            return text.toLowerCase()
+                      .replace(/[^\w\s]/g, ' ')
+                      .replace(/\s+/g, ' ')
+                      .trim();
+        }
+
+        // Enhanced skill extraction with context analysis
+        function extractSkills(text) {
+            const skillDatabase = {
+                // Programming Languages
+                'python': ['python', 'django', 'flask', 'pandas', 'numpy', 'scipy', 'jupyter'],
+                'javascript': ['javascript', 'js', 'node.js', 'nodejs', 'react', 'angular', 'vue', 'jquery'],
+                'java': ['java', 'spring', 'hibernate', 'maven', 'gradle'],
+                'c++': ['c++', 'cpp', 'qt', 'opencv'],
+                'c#': ['c#', 'csharp', '.net', 'asp.net', 'unity'],
+                'php': ['php', 'laravel', 'symfony', 'wordpress'],
+                'ruby': ['ruby', 'rails', 'ror'],
+                'go': ['go', 'golang'],
+                'rust': ['rust'],
+                'swift': ['swift', 'ios', 'xcode'],
+                'kotlin': ['kotlin', 'android'],
+
+                // Web Technologies
+                'html': ['html', 'html5'],
+                'css': ['css', 'css3', 'sass', 'scss', 'bootstrap', 'tailwind'],
+                'react': ['react', 'react.js', 'redux', 'next.js'],
+                'angular': ['angular', 'angularjs'],
+                'vue': ['vue', 'vue.js', 'nuxt'],
+                'node.js': ['node.js', 'nodejs', 'express', 'npm'],
+
+                // Databases
+                'sql': ['sql', 'mysql', 'postgresql', 'sqlite', 'oracle', 'mssql'],
+                'mongodb': ['mongodb', 'mongoose'],
+                'redis': ['redis'],
+                'elasticsearch': ['elasticsearch'],
+
+                // Cloud & DevOps
+                'aws': ['aws', 'amazon web services', 'ec2', 's3', 'lambda', 'rds'],
+                'azure': ['azure', 'microsoft azure'],
+                'gcp': ['gcp', 'google cloud', 'firebase'],
+                'docker': ['docker', 'containerization'],
+                'kubernetes': ['kubernetes', 'k8s', 'helm'],
+                'jenkins': ['jenkins', 'ci/cd'],
+                'git': ['git', 'github', 'gitlab', 'bitbucket'],
+
+                // Data Science & ML
+                'machine learning': ['machine learning', 'ml', 'tensorflow', 'pytorch', 'keras', 'scikit-learn', 'sklearn'],
+                'data science': ['data science', 'data analysis', 'pandas', 'numpy', 'matplotlib', 'seaborn'],
+                'nlp': ['nlp', 'natural language processing', 'nltk', 'spacy'],
+                'deep learning': ['deep learning', 'neural networks', 'cnn', 'rnn', 'lstm'],
+
+                // Frameworks & Libraries
+                'django': ['django', 'django rest framework'],
+                'flask': ['flask'],
+                'spring': ['spring', 'spring boot'],
+                'laravel': ['laravel'],
+
+                // Soft Skills & Methodologies
+                'agile': ['agile', 'scrum', 'kanban', 'sprint'],
+                'leadership': ['leadership', 'team lead', 'management'],
+                'communication': ['communication', 'presentation'],
+                'problem solving': ['problem solving', 'analytical', 'critical thinking'],
+
+                // Tools & Software
+                'excel': ['excel', 'vba'],
+                'power bi': ['power bi', 'tableau'],
+                'jira': ['jira', 'confluence'],
+                'slack': ['slack', 'teams']
+            };
+
+            const foundSkills = new Set();
+            const lowerText = text.toLowerCase();
+
+            // Check for each skill and its variations
+            Object.entries(skillDatabase).forEach(([mainSkill, variations]) => {
+                variations.forEach(variation => {
+                    if (lowerText.includes(variation.toLowerCase())) {
+                        foundSkills.add(mainSkill);
+                    }
+                });
+            });
+
+            // Additional context-based skill detection
+            const contextPatterns = [
+                { pattern: /\b(api|rest|graphql)\b/i, skills: ['api development', 'rest api'] },
+                { pattern: /\b(microservices|microservice)\b/i, skills: ['microservices'] },
+                { pattern: /\b(testing|unit test|integration test|tdd)\b/i, skills: ['testing', 'tdd'] },
+                { pattern: /\b(frontend|front-end|ui|ux)\b/i, skills: ['frontend development', 'ui/ux'] },
+                { pattern: /\b(backend|back-end|server)\b/i, skills: ['backend development'] },
+                { pattern: /\b(devops|deployment|ci.cd)\b/i, skills: ['devops'] },
+                { pattern: /\b(security|authentication|authorization)\b/i, skills: ['security'] },
+                { pattern: /\b(database|db|data modeling)\b/i, skills: ['database design'] }
+            ];
+
+            contextPatterns.forEach(({ pattern, skills }) => {
+                if (pattern.test(lowerText)) {
+                    skills.forEach(skill => foundSkills.add(skill));
+                }
+            });
+
+            return Array.from(foundSkills);
+        }
+
+        // Calculate similarity (simple word overlap)
+        function calculateSimilarity(text1, text2) {
+            const words1 = new Set(cleanText(text1).split(' '));
+            const words2 = new Set(cleanText(text2).split(' '));
+
+            const intersection = new Set([...words1].filter(x => words2.has(x)));
+            const union = new Set([...words1, ...words2]);
+
+            return intersection.size / union.size;
+        }
+
+        // Analyze job type and suggest additional relevant skills
+        function analyzeJobTypeAndSuggestSkills(jobText, resumeSkills) {
+            const jobLower = jobText.toLowerCase();
+            const suggestedSkills = new Set();
+
+            // Job type detection and skill suggestions
+            const jobCategories = {
+                'software developer': {
+                    keywords: ['developer', 'programmer', 'software engineer', 'coding', 'programming'],
+                    skills: ['problem solving', 'algorithms', 'data structures', 'version control', 'code review']
+                },
+                'web developer': {
+                    keywords: ['web developer', 'frontend', 'backend', 'full stack', 'web application'],
+                    skills: ['responsive design', 'web security', 'api development', 'database design', 'testing']
+                },
+                'data scientist': {
+                    keywords: ['data scientist', 'machine learning', 'data analysis', 'statistics', 'analytics'],
+                    skills: ['statistics', 'data visualization', 'big data', 'predictive modeling', 'data cleaning']
+                },
+                'devops engineer': {
+                    keywords: ['devops', 'ci/cd', 'deployment', 'infrastructure', 'automation'],
+                    skills: ['infrastructure as code', 'monitoring', 'automation', 'cloud architecture', 'security']
+                },
+                'product manager': {
+                    keywords: ['product manager', 'product owner', 'scrum master', 'agile'],
+                    skills: ['stakeholder management', 'roadmapping', 'user research', 'data-driven decision making', 'market analysis']
+                },
+                'data engineer': {
+                    keywords: ['data engineer', 'etl', 'data pipeline', 'data warehouse'],
+                    skills: ['etl', 'data modeling', 'sql', 'python', 'spark', 'airflow']
+                },
+                'mobile developer': {
+                    keywords: ['mobile developer', 'ios', 'android', 'react native', 'flutter'],
+                    skills: ['mobile ui/ux', 'app store deployment', 'mobile testing', 'cross-platform development']
+                },
+                'qa engineer': {
+                    keywords: ['qa', 'quality assurance', 'testing', 'test automation'],
+                    skills: ['test automation', 'selenium', 'api testing', 'performance testing', 'bug tracking']
+                },
+                'ui/ux designer': {
+                    keywords: ['ui designer', 'ux designer', 'user experience', 'user interface'],
+                    skills: ['user research', 'prototyping', 'wireframing', 'usability testing', 'design systems']
+                },
+                'system administrator': {
+                    keywords: ['system admin', 'sysadmin', 'linux', 'windows server', 'networking'],
+                    skills: ['linux administration', 'networking', 'server management', 'backup systems', 'troubleshooting']
+                }
+            };
+
+            // Detect job type
+            let detectedJobType = null;
+            for (const [jobType, data] of Object.entries(jobCategories)) {
+                if (data.keywords.some(keyword => jobLower.includes(keyword))) {
+                    detectedJobType = jobType;
+                    // Add job-specific skills that aren't already in resume
+                    data.skills.forEach(skill => {
+                        if (!resumeSkills.includes(skill)) {
+                            suggestedSkills.add(skill);
+                        }
+                    });
+                    break;
+                }
+            }
+
+            // Add general skills based on technologies mentioned
+            const techPatterns = {
+                'python': ['django', 'flask', 'fastapi', 'data analysis', 'automation'],
+                'javascript': ['node.js', 'express', 'mern stack', 'frontend frameworks'],
+                'java': ['spring boot', 'microservices', 'enterprise applications'],
+                'cloud': ['aws', 'azure', 'gcp', 'serverless', 'scalability'],
+                'database': ['sql optimization', 'database design', 'query optimization'],
+                'agile': ['scrum', 'kanban', 'sprint planning', 'retrospectives']
+            };
+
+            Object.entries(techPatterns).forEach(([tech, skills]) => {
+                if (jobLower.includes(tech) || resumeSkills.some(skill => skill.includes(tech))) {
+                    skills.forEach(skill => {
+                        if (!resumeSkills.includes(skill)) {
+                            suggestedSkills.add(skill);
+                        }
+                    });
+                }
+            });
+
+            return {
+                jobType: detectedJobType,
+                suggestedSkills: Array.from(suggestedSkills)
+            };
+        }
+
+        // Generate humanized, conversational suggestions
+        function generateSuggestions(matchedSkills, missingSkills, score, jobAnalysis) {
+            let suggestions = [];
+
+            // Personalized greeting based on score
+            if (score >= 80) {
+                suggestions.push("🎉 Wow! Your resume is a strong match for this position. You're clearly well-qualified!");
+            } else if (score >= 60) {
+                suggestions.push("👍 Good job! Your resume shows solid potential for this role. Let's fine-tune it to make you stand out even more.");
+            } else if (score >= 40) {
+                suggestions.push("🤔 Your resume has some relevant experience, but there's room for improvement. Let's work on bridging those gaps!");
+            } else {
+                suggestions.push("💪 Don't worry! Every great career starts somewhere. Let's focus on what you can highlight and what you might want to learn.");
+            }
+
+            // Skill-specific feedback
+            if (matchedSkills.length > 0) {
+                const topMatches = matchedSkills.slice(0, 3);
+                suggestions.push(`I love that you already have experience with ${topMatches.join(', ')} - these are definitely in demand!`);
+            }
+
+            if (missingSkills.length > 0) {
+                const criticalMissing = missingSkills.slice(0, 3);
+                suggestions.push(`To really make your application shine, consider emphasizing or developing skills in ${criticalMissing.join(', ')}. These would complement your existing strengths perfectly.`);
+            }
+
+            // Job-type specific, personalized advice
+            if (jobAnalysis.jobType) {
+                const jobTypeMessages = {
+                    'software developer': "As a developer, focus on showcasing your problem-solving approach and coding philosophy.",
+                    'web developer': "For web development roles, highlight your understanding of user experience and modern development practices.",
+                    'data scientist': "Data science is all about storytelling with data - make sure your resume shows your analytical thinking!",
+                    'devops engineer': "DevOps roles value automation and reliability - emphasize how you've improved systems and processes.",
+                    'product manager': "Product management is about vision and execution - show how you've turned ideas into successful products.",
+                    'data engineer': "Data engineering requires both technical skills and business acumen - highlight your impact on data-driven decisions.",
+                    'mobile developer': "Mobile development is about user experience on small screens - showcase your attention to detail and platform knowledge.",
+                    'qa engineer': "Quality assurance is about preventing problems before they happen - demonstrate your thoroughness and attention to detail.",
+                    'ui/ux designer': "Design roles are about understanding people - show how your designs solve real user problems.",
+                    'system administrator': "System administration is about keeping things running smoothly - highlight your reliability and troubleshooting skills."
+                };
+
+                if (jobTypeMessages[jobAnalysis.jobType]) {
+                    suggestions.push(jobTypeMessages[jobAnalysis.jobType]);
+                }
+
+                if (jobAnalysis.suggestedSkills.length > 0) {
+                    suggestions.push(`Based on current industry trends for ${jobAnalysis.jobType} positions, you might consider exploring: ${jobAnalysis.suggestedSkills.slice(0, 3).join(', ')}. These could really elevate your profile!`);
+                }
+            }
+
+            // Encouraging, actionable advice
+            suggestions.push("💡 Pro tip: Use strong action verbs like 'developed', 'optimized', 'implemented', and 'led' to show your impact. Numbers and metrics make your achievements more compelling!");
+
+            if (score < 70) {
+                suggestions.push("🚀 Consider tailoring your resume specifically for this job by incorporating keywords from the job description. Many companies use automated screening systems!");
+            }
+
+            suggestions.push("✨ Remember, your resume is just the first impression. Your passion and enthusiasm during interviews often matter just as much as your technical skills. You've got this!");
+
+            return suggestions;
+        }
+
+        async function analyzeResume() {
+            const resumeFile = document.getElementById('resume').files[0];
+            const jobFile = document.getElementById('job_description').files[0];
+
+            if (!resumeFile || !jobFile) {
+                alert('Please select both resume and job description files.');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+
+            try {
+                // Extract text from files
+                let resumeText, jobText;
+
+                if (resumeFile.name.endsWith('.pdf')) {
+                    resumeText = await extractTextFromPDF(resumeFile);
+                } else if (resumeFile.name.endsWith('.docx')) {
+                    resumeText = await extractTextFromDOCX(resumeFile);
+                } else {
+                    resumeText = await readFile(resumeFile);
+                }
+
+                if (jobFile.name.endsWith('.pdf')) {
+                    jobText = await extractTextFromPDF(jobFile);
+                } else if (jobFile.name.endsWith('.docx')) {
+                    jobText = await extractTextFromDOCX(jobFile);
+                } else {
+                    jobText = await readFile(jobFile);
+                }
+
+                // Clean texts
+                const cleanResume = cleanText(resumeText);
+                const cleanJob = cleanText(jobText);
+
+                // Extract skills
+                const resumeSkills = extractSkills(cleanResume);
+                const jobSkills = extractSkills(cleanJob);
+
+                // Find matched and missing skills
+                const matchedSkills = resumeSkills.filter(skill => jobSkills.includes(skill));
+                const missingSkills = jobSkills.filter(skill => !resumeSkills.includes(skill));
+
+                // Analyze job type and suggest skills
+                const jobAnalysis = analyzeJobTypeAndSuggestSkills(cleanJob, resumeSkills);
+
+                // Calculate similarity score
+                const similarity = calculateSimilarity(cleanResume, cleanJob);
+                const score = Math.round(similarity * 100);
+
+                // Generate suggestions
+                const suggestions = generateSuggestions(matchedSkills, missingSkills, score, jobAnalysis);
+
+                // Display results
+                document.getElementById('overall-score').textContent = score + '%';
+
+                document.getElementById('matched-skills').innerHTML =
+                    matchedSkills.map(skill => `<span class="skill-tag matched">${skill}</span>`).join('');
+
+                document.getElementById('missing-skills').innerHTML =
+                    missingSkills.map(skill => `<span class="skill-tag missing">${skill}</span>`).join('');
+
+                document.getElementById('suggestions').innerHTML =
+                    suggestions.map(suggestion => `<p>• ${suggestion}</p>`).join('');
+
+                // Hide loading, show results
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('results').style.display = 'block';
+
+            } catch (error) {
+                console.error('Error analyzing resume:', error);
+                alert('Error processing files. Please make sure they are text-based PDF/DOCX files or plain text files.');
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

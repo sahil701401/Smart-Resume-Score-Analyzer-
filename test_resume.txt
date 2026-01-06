@@ -1,0 +1,28 @@
+John Doe
+Software Developer
+
+PROFESSIONAL SUMMARY
+Experienced software developer with 5+ years in Python, JavaScript, and web technologies. Strong background in full-stack development, API design, and agile methodologies.
+
+SKILLS
+- Python, Django, Flask
+- JavaScript, React, Node.js
+- SQL, PostgreSQL, MongoDB
+- AWS, Docker, Git
+- Agile, Scrum, TDD
+
+EXPERIENCE
+Senior Developer at Tech Corp (2020-Present)
+- Developed REST APIs using Django and Flask
+- Built responsive web applications with React
+- Implemented CI/CD pipelines with Jenkins
+- Led team of 4 developers using Scrum methodology
+
+Junior Developer at Startup Inc (2018-2020)
+- Built mobile applications using React Native
+- Integrated third-party APIs and payment systems
+- Optimized database queries for performance
+
+EDUCATION
+Bachelor of Computer Science
+University of Technology, 2018
